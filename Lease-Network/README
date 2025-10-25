@@ -1,0 +1,294 @@
+# Decentralized Equipment Rental Marketplace
+
+A peer-to-peer equipment rental platform built on the Stacks blockchain using Clarity smart contracts. This decentralized marketplace enables equipment owners to list their assets for rent and allows users to lease equipment with automated payment processing, availability tracking, and comprehensive rental history.
+
+## Table of Contents
+- [Features](#features)
+- [Contract Overview](#contract-overview)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Functions](#functions)
+- [Error Codes](#error-codes)
+- [Security Features](#security-features)
+
+## Features
+### Core Functionality
+- **Equipment Registration**: Owners can register equipment with detailed specifications and rental rates
+- **Automated Rentals**: Users can rent equipment with automated payment processing
+- **Availability Tracking**: Real-time tracking of equipment availability status
+- **Rental History**: Comprehensive transaction logs for all participants
+- **Early Termination**: Equipment owners can terminate rentals prematurely when needed
+- **Rate Management**: Dynamic pricing with owner-controlled rental rate updates
+
+### Security Features
+- Input validation for all user-provided data
+- Authorization checks for owner-only operations
+- Prevention of self-rental scenarios
+- Rental duration validation
+- Payment verification before rental confirmation
+
+## Contract Overview
+
+### Constants
+
+#### Configuration
+- `blocks-per-day`: 144 (approximately 24 hours on Stacks blockchain)
+- `minimum-rental-blocks`: 144 (minimum 1-day rental period)
+
+#### Error Codes
+| Code | Constant | Description |
+|------|----------|-------------|
+| u100 | ERR-UNAUTHORIZED-ACCESS | User not authorized for this operation |
+| u101 | ERR-OWNER-ONLY-OPERATION | Operation restricted to equipment owner |
+| u102 | ERR-RESOURCE-NOT-FOUND | Equipment or rental agreement not found |
+| u103 | ERR-RESOURCE-ALREADY-EXISTS | Resource already exists |
+| u104 | ERR-RENTAL-STILL-ACTIVE | Rental period hasn't ended yet |
+| u105 | ERR-RENTAL-PERIOD-ENDED | Rental period has already ended |
+| u106 | ERR-PAYMENT-AMOUNT-INSUFFICIENT | Insufficient payment amount |
+| u107 | ERR-INVALID-TIME-DURATION | Invalid rental duration |
+| u108 | ERR-ASSET-NOT-AVAILABLE | Equipment not available for rent |
+| u109 | ERR-SELF-RENTAL-PROHIBITED | Cannot rent your own equipment |
+| u110 | ERR-INVALID-RATE-VALUE | Invalid rental rate value |
+| u111 | ERR-INVALID-INPUT | Invalid user input |
+
+## Installation
+### Prerequisites
+- [Clarinet](https://github.com/hirosystems/clarinet) - Clarity smart contract development tool
+- Node.js (v14 or higher)
+- Git
+
+### Setup
+1. Clone the repository:
+```bash
+git clone <repository-url>
+cd equipment-rental-marketplace
+```
+
+2. Install Clarinet (if not already installed):
+```bash
+# macOS/Linux
+brew install clarinet
+
+# Windows
+scoop install clarinet
+```
+
+3. Initialize the project:
+```bash
+clarinet integrate
+```
+
+4. Install dependencies:
+```bash
+npm install
+```
+
+## Usage
+### Deploying the Contract
+
+1. Configure your deployment in `Clarinet.toml`
+2. Deploy to testnet:
+```bash
+clarinet deploy --testnet
+```
+
+3. Deploy to mainnet:
+```bash
+clarinet deploy --mainnet
+```
+
+### Interacting with the Contract
+#### Register Equipment
+
+```clarity
+(contract-call? .equipment-trade register-new-equipment-asset 
+  "Heavy Duty Excavator" 
+  "Caterpillar 320D, 2020 model, excellent condition, includes attachments"
+  u100)
+```
+
+#### Rent Equipment
+
+```clarity
+(contract-call? .equipment-trade initiate-equipment-rental 
+  u1           ;; asset-id
+  u1440)       ;; rental duration (10 days = 1440 blocks)
+```
+
+#### Update Availability
+
+```clarity
+(contract-call? .equipment-trade modify-equipment-availability-status 
+  u1           ;; asset-id
+  false)       ;; set unavailable
+```
+
+#### Finalize Rental
+
+```clarity
+(contract-call? .equipment-trade finalize-rental-agreement 
+  u1)          ;; agreement-id
+```
+
+## Functions
+### Public Functions
+#### Asset Management
+
+**`register-new-equipment-asset`**
+```clarity
+(define-public (register-new-equipment-asset 
+    (asset-name (string-ascii 100)) 
+    (asset-details (string-ascii 500)) 
+    (daily-rental-rate uint))
+```
+Registers new equipment for rental.
+- **Parameters:**
+  - `asset-name`: Equipment name (max 100 characters)
+  - `asset-details`: Equipment specifications (max 500 characters)
+  - `daily-rental-rate`: Rental rate in microSTX per day
+- **Returns:** Asset ID
+- **Authorization:** Any user
+
+**`modify-equipment-availability-status`**
+```clarity
+(define-public (modify-equipment-availability-status 
+    (asset-id uint) 
+    (new-availability-status bool))
+```
+Updates equipment availability status.
+- **Authorization:** Equipment owner only
+
+**`update-equipment-rental-rate`**
+```clarity
+(define-public (update-equipment-rental-rate 
+    (asset-id uint) 
+    (updated-daily-rate uint))
+```
+Updates the daily rental rate for equipment.
+- **Authorization:** Equipment owner only
+
+#### Rental Management
+
+**`initiate-equipment-rental`**
+```clarity
+(define-public (initiate-equipment-rental 
+    (asset-id uint) 
+    (rental-duration-in-blocks uint))
+```
+Initiates a new rental agreement.
+- **Parameters:**
+  - `asset-id`: ID of equipment to rent
+  - `rental-duration-in-blocks`: Rental period in blocks (minimum 144)
+- **Returns:** Rental agreement ID
+- **Side effects:** Transfers STX payment to equipment owner
+
+**`finalize-rental-agreement`**
+```clarity
+(define-public (finalize-rental-agreement 
+    (agreement-id uint))
+```
+Completes a rental agreement after the rental period ends.
+- **Authorization:** Renter or owner
+
+**`terminate-rental-prematurely`**
+```clarity
+(define-public (terminate-rental-prematurely 
+    (agreement-id uint))
+```
+Terminates an active rental before the end date.
+- **Authorization:** Equipment owner only
+
+### Read-Only Functions
+
+**`fetch-equipment-details`**
+```clarity
+(define-read-only (fetch-equipment-details (asset-id uint))
+```
+Retrieves complete equipment information.
+
+**`fetch-rental-agreement-details`**
+```clarity
+(define-read-only (fetch-rental-agreement-details (agreement-id uint))
+```
+Retrieves rental agreement details.
+
+**`calculate-rental-cost-preview`**
+```clarity
+(define-read-only (calculate-rental-cost-preview 
+    (asset-id uint) 
+    (duration-in-blocks uint))
+```
+Calculates total rental cost without initiating rental.
+
+**`check-if-rental-is-active`**
+```clarity
+(define-read-only (check-if-rental-is-active (agreement-id uint))
+```
+Checks if a rental agreement is currently active.
+
+**`check-equipment-availability`**
+```clarity
+(define-read-only (check-equipment-availability (asset-id uint))
+```
+Checks if equipment is available for rent.
+
+**`get-equipment-owner`**
+```clarity
+(define-read-only (get-equipment-owner (asset-id uint))
+```
+Returns the owner address of equipment.
+
+**`get-total-registered-equipment-count`**
+```clarity
+(define-read-only (get-total-registered-equipment-count)
+```
+Returns total number of registered equipment.
+
+**`get-total-rental-agreements-count`**
+```clarity
+(define-read-only (get-total-rental-agreements-count)
+```
+Returns total number of rental agreements.
+
+**`verify-user-rental-history`**
+```clarity
+(define-read-only (verify-user-rental-history 
+    (user-address principal) 
+    (agreement-id uint))
+```
+Verifies if a user participated in a specific rental.
+
+## Error Codes
+All functions return meaningful error codes on failure:
+
+```clarity
+ERR-UNAUTHORIZED-ACCESS (u100)      - User lacks required permissions
+ERR-OWNER-ONLY-OPERATION (u101)     - Operation restricted to owner
+ERR-RESOURCE-NOT-FOUND (u102)       - Equipment/agreement doesn't exist
+ERR-RESOURCE-ALREADY-EXISTS (u103)  - Resource already registered
+ERR-RENTAL-STILL-ACTIVE (u104)      - Rental period ongoing
+ERR-RENTAL-PERIOD-ENDED (u105)      - Rental already completed
+ERR-PAYMENT-AMOUNT-INSUFFICIENT (u106) - Insufficient payment
+ERR-INVALID-TIME-DURATION (u107)    - Invalid rental duration
+ERR-ASSET-NOT-AVAILABLE (u108)      - Equipment unavailable
+ERR-SELF-RENTAL-PROHIBITED (u109)   - Cannot rent own equipment
+ERR-INVALID-RATE-VALUE (u110)       - Invalid rental rate
+ERR-INVALID-INPUT (u111)            - Invalid user input
+```
+## Security Features
+### Input Validation
+- All string inputs validated for non-empty content
+- Asset and agreement IDs validated for valid ranges
+- Rental rates must be greater than zero
+- Minimum rental duration enforced (144 blocks/1 day)
+
+### Authorization Controls
+- Equipment modification restricted to owners
+- Rental finalization restricted to participants
+- Early termination restricted to equipment owners
+
+### Business Logic Protection
+- Prevents self-rental scenarios
+- Ensures equipment availability before rental
+- Validates payment amounts
+- Tracks rental periods accurately
